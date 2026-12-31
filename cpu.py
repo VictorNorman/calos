@@ -1,6 +1,5 @@
 import time
 import threading   # for CPU
-import devices
 
 MAX_CHARS_PER_ADDR = 4
 
@@ -8,9 +7,9 @@ MAX_CHARS_PER_ADDR = 4
 DELAY_BETWEEN_INSTRUCTIONS = 0.2
 
 # Interrrupt device ids
-KBRD_DEV_ID   = 0
-SCREEN_DEV_ID = 1
-TIMER_DEV_ID  = 2
+TIMER_DEV_ID  = 0
+# KBRD_DEV_ID   = 1
+# SCREEN_DEV_ID = 2
 
 
 class CPU(threading.Thread):
@@ -19,12 +18,7 @@ class CPU(threading.Thread):
         threading.Thread.__init__(self)
 
         self._num = num   # unique ID of this cpu
-        self._registers = {
-            'reg0' : 0,
-            'reg1' : 0,
-            'reg2' : 0,
-            'pc': 0
-            }
+        self.clear_registers()
 
         self._ram = ram
         self._os = os
@@ -35,9 +29,7 @@ class CPU(threading.Thread):
 
         self._intr_lock = threading.Lock()
         
-        self._intr_vector = [self._kbrd_isr,
-                             self._screen_isr,
-                             self._timer_isr]
+        self._intr_vector = [self._timer_isr]
 
         # Create device controller threads.
         # This is done here so that when the CPU is done running a program,
@@ -45,11 +37,16 @@ class CPU(threading.Thread):
         # to start up again, it will create new threads (since you cannot
         # restart stopped threads).
         # TODO: revisit the above decision?  CPU thread is not stopped anymore...
-        self._kbd = devices.KeyboardController(self._ram, self, KBRD_DEV_ID)
-        self._screen = devices.ScreenController(self._ram, self, SCREEN_DEV_ID)
-        self._timer = devices.TimerController(self, TIMER_DEV_ID)
+        # Also, not using the Keyboard and Screen devices...
+        # And, it seems weird for the CPU to start up the other device controllers...
+        import devices
+        self._timer = devices.TimerController(self, TIMER_DEV_ID, self._debug)
 
         self._os.set_timer_controller(self._timer)
+
+        # Start up the thread, though its countdown will be -1, so it won't do anything
+        # until that is set.
+        self._timer.start()   
 
 
     def set_pc(self, pc):
@@ -58,6 +55,7 @@ class CPU(threading.Thread):
 
     def set_debug(self, debug):
         self._debug = debug
+        self._timer.set_debug(debug)
 
     def take_interrupt_mutex(self):
         self._intr_lock.acquire()
@@ -86,6 +84,14 @@ class CPU(threading.Thread):
         # make a copy of the registers so that we don't have multiple references to it.
         self._registers = dict(registers)
 
+    def clear_registers(self):
+        self._registers = {
+            'reg0' : 0,
+            'reg1' : 0,
+            'reg2' : 0,
+            'pc': 0
+            }
+
     def isregister(self, s):
         return s in ('reg0', 'reg1', 'reg2', 'pc')
 
@@ -99,7 +105,7 @@ class CPU(threading.Thread):
         '''Called when this thread is started: call the OS to
         set up the ready queue, etc.
         '''
-        self._os.run(self)
+        self.run_process()
 
     def run_process(self):
         '''Run a single process, by executing the instructions
@@ -139,7 +145,6 @@ class CPU(threading.Thread):
                 self.release_interrupt_mutex()
             
             time.sleep(DELAY_BETWEEN_INSTRUCTIONS)
-
 
     def parse_instruction(self, instr):
         '''return False when program is done'''
@@ -232,7 +237,7 @@ class CPU(threading.Thread):
                 self._registers['pc'] = eval(dst)
         else:
             self._registers['pc'] += 1
-            
+
     def handle_jgz(self, src, dst):
         if not self.isregister(src):
             print("Illegal instruction")
@@ -249,8 +254,10 @@ class CPU(threading.Thread):
         '''addr is "*<someval>".  return the value from
         RAM at the addr, which might be decimal
         or hex.'''
-        addr = eval(addr[1:])
-        return self._ram[addr]
+        addr = addr[1:]
+        if self.isregister(addr):
+            return self._ram[self._registers[addr]]
+        return self._ram[eval(addr)]
 
     def _get_srcval(self, src):
         if self.isregister(src):
@@ -318,19 +325,9 @@ class CPU(threading.Thread):
             self._ram[eval(dst)] -= srcval
 
     def handle_call(self, fname):
-        self._os.syscall(fname, self._reg0, self._reg1, self._reg2)
+        self._os.syscall(fname, self._registers['reg0'], self._registers['reg1'],
+                         self._registers['reg2'])
 
-
-    def _kbrd_isr(self):
-        # Read the value from the register in ram.
-        key = self._ram[999]
-        # Clear the data-in register
-        self._ram[999] = 0
-        print("Keyboard interrupt detected! location 999 holds", key)
-        
-
-    def _screen_isr(self):
-        print("Screen interrupt detected!")
 
     def _timer_isr(self):
         '''Timer interrupt handler.  Pass control to the OS.'''

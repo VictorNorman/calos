@@ -1,42 +1,28 @@
-import devices
-
 
 DEFAULT_QUANTUM = 3   # very short -- for pedagogical reasons.
 
 class CalOS:
 
     # Refers to the current process's PCB
-    # None means that the "idle process" is current.
     current_proc = None
 
-    
-    def __init__(self, ram):
-        self.syscalls = { "test_syscall": self.test_syscall}
+    def __init__(self, ram, debug=False):
+        self.syscalls = { "test_syscall": self.test_syscall }
         self._ready_q = []
         self._ram = ram
         self._timer_controller = None
         self._cpu = None
-
-        # Create the IDLE process, with pid 0
-        self._idle_proc = PCB("IDLE", 0)
-        self.add_to_ready_q(self._idle_proc)
-        # Hard-code into RAM the IDLE process's code.  It simply jmps to its own
-        # location forever.
-        self._ram[0] = "jmp 0"
-        self._idle_proc.set_entry_point(0)
-        self._idle_proc.set_quantum(1)
-        self._idle_proc.set_memory_limits(0, 0)
-
-        # Stop the OS when there are no more active processes -- processes that
-        # have not hit their "end" statement.
-        self._active_processes = 0
+        self._debug = debug
 
     def set_cpu(self, cpu):
         self._cpu = cpu
 
+    def set_debug(self, debug):
+        self._debug = debug
+
     def syscall(self, fname, val0, val1, val2):
         if not fname in self.syscalls:
-            print("ERROR: unknown system call", syscall)
+            print("ERROR: unknown system call", fname)
             return
         self.syscalls[fname](val0, val1, val2)
 
@@ -47,106 +33,39 @@ class CalOS:
         self._timer_controller = t
 
     def add_to_ready_q(self, pcb):
-        '''Add to the ready queue, and set the state of the process to READY.
-        Make sure the IDLE process is always last in the queue -- so insert before
-        it.'''
-        if pcb.get_pid() == 0:
-            # IDLE process being added to the queue -- put it at the end.
-            self._ready_q.append(pcb)
-        else:
-            if len(self._ready_q) == 0:
-                # Nothing in the ready queue, so we'll just stick this process
-                # at the end.  The current process must be the idle process.
-                assert CalOS.current_proc.get_pid() == 0
-                self._ready_q.append(pcb)
-            else:
-                # assert last item in queue is the IDLE process pcb.
-                assert self._ready_q[-1].get_pid() == 0
-                # Add pcb to 2nd-to-last slot, leaving IDLE process last.
-                self._ready_q.insert(-1, pcb)
+        '''Add pcb to the ready queue, and set the state of the process to READY.'''
         pcb.set_state(PCB.READY)
+        self._ready_q.append(pcb)
 
-        print("add_to_ready_q: queue is now:")
-        for p in self._ready_q:
-            print(p)
+        if self._debug:
+            print("add_to_ready_q: queue is now:")
+            for p in self._ready_q:
+                print("\t" + str(p))
+            print("Num ready processes = {}".format(len(self._ready_q)))
 
     def timer_isr(self):
         '''Called when the timer expires. If there is no process in the
-        ready queue or the only process is the IDLE process, reset the timer
-        and continue.  Else, context_switch.
+        ready queue, reset the timer and continue.  Else, context_switch.
         '''
+        pass
 
-        if self._debug:
-            print("End of quantum!")
-        # if no other processes ready or one process is ready and it is the 
-        # idle process (which should always be ready, actually).
-        if len(self._ready_q) == 0 or \
-           (len(self._ready_q) == 1 and self._ready_q[0].get_pid() == 0):
-            # Leave current proc in place, as running: just reset the timer.
-            self.reset_timer()
-            return
-
-        old_proc = CalOS.current_proc
-        new_proc = self._ready_q.pop(0)
-        assert new_proc.get_state() == PCB.READY
-        print("Switching procs from {} to {}".format(old_proc.get_name(), new_proc.get_name()))
-
-        self.context_switch(new_proc)
-
-        old_proc.set_state(PCB.READY)
-        self.add_to_ready_q(old_proc)
-        new_proc.set_state(PCB.RUNNING)
-        CalOS.current_proc = new_proc
-
-        # reset the timer (to the quantum of the (new) current_proc).
-        self.reset_timer()
-    
-
-    def context_switch(self, new_proc):
-        '''Do a context switch between the current_proc and the given new_proc, by
-        just saving the registers of the current_proc in its PCB and loading the registers
-        of the new_proc from its PCB.
-        NOTE: does not support recursion!
-        NOTE: does not change the state of either proc.
-        NOTE: does not change current_proc
+    def context_switch(self):
+        '''Do a context switch between the current_proc and the process
+        on the front of the ready_q.
         '''
+        pass
 
-        old = CalOS.current_proc
-        old.set_registers(self._cpu.get_registers())
-        self._cpu.set_registers(new_proc.get_registers())
+    def run(self):
+        '''Startup the timer controller and execute processes in the ready
+        queue on the given cpu -- i.e., run the operating system!
+        '''
+        pass
 
     def reset_timer(self):
         '''Reset the timer's countdown to the value in the current_proc's
         PCB.'''
         self._timer_controller.set_countdown(CalOS.current_proc.get_quantum())
         
-
-    def run(self, cpu):
-        '''Startup the timer controller and execute processes in the ready
-        queue on the given cpu -- i.e., run the operating system!
-        '''
-
-        self._active_processes = len(self._ready_q) - 1 # don't count IDLE proc
-
-        # To get things going, have to set the timer to the quantum of
-        # the soon-to-be first process, before starting the controller.
-        CalOS.current_proc = self._ready_q[0]
-        self.reset_timer()
-        self._timer_controller.start()
-
-        while self._active_processes > 0:
-            CalOS.current_proc = self._ready_q.pop(0)
-            CalOS.current_proc.set_state(PCB.RUNNING)
-            self.reset_timer()
-            self._cpu.set_registers(CalOS.current_proc.get_registers())
-
-            print("Running", CalOS.current_proc)
-
-            cpu.run_process()
-
-            CalOS.current_proc.set_state(PCB.DONE)
-            print("Done running", CalOS.current_proc)
-            self._active_processes -= 1
 
 
 class PCB:
@@ -203,15 +122,14 @@ class PCB:
         return self._state
 
     def set_registers(self, registers):
-        '''make a copy of the dictionary being passed in, so that we
-        don't have multiple references to it.'''
-        self._registers = dict(registers)
-                
+        self._registers = registers
+        
     def get_registers(self):
         return self._registers
 
     def get_quantum(self):
         return self._quantum
+
     def set_quantum(self, q):
         self._quantum = q
 

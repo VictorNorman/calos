@@ -1,7 +1,5 @@
-import time
-import threading
 import calos
-from cpu import CPU
+from cpu import CPU, MAX_CHARS_PER_ADDR
 from ram import RAM
 
 
@@ -59,13 +57,13 @@ result in location 2.
 
 class Monitor:
     def __init__(self, ram):
-        self._debug = True		# TODO: set to False when things improve
+        self._debug = False
         self._ram = ram
         self._os = calos.CalOS(ram)
         # may have to become a list of cores
         self._cpu = CPU(self._ram, self._os)
         self._os.set_cpu(self._cpu)
-        self._cpu.set_debug(self._debug)
+        self.set_debug(False)
 
     def run(self):
         print("Monitor: enter ? to see options.")
@@ -89,7 +87,7 @@ class Monitor:
                 print("! : Toggle debugging on or off -- off at startup.")
                 continue
 
-            # Remove all commas, just in case.
+            # Remove all commas, just in case, and upper-case the command
             instr = instr.replace(",", "")
             
             # 0 argument cases
@@ -107,10 +105,9 @@ class Monitor:
                     
     def _zero_arg_instr(self, instr):
         if instr.startswith("!"):
-            self._debug = not self._debug
-            self._cpu.set_debug(self._debug)
+            self.set_debug(not self._debug)
         elif instr.upper().startswith("R"):
-            self._os.run(self._cpu)
+            self._os.run()
         else:
             print("Unknown command")
 
@@ -120,11 +117,12 @@ class Monitor:
         except:
             print("Illegal format: ", instr.split()[1])
             return
-        if instr.upper().startswith('C '):
+        instr = instr.upper()
+        if instr.startswith('C '):
             self._enter_program(arg1)
-        elif instr.upper().startswith('D '):
+        elif instr.startswith('D '):
             self._poke_ram(arg1)
-        elif instr.upper().startswith('X '):
+        elif instr.startswith('X '):
             self._run_program(arg1)
         else:
             print("Unknown command")
@@ -134,27 +132,37 @@ class Monitor:
             try:
                 startaddr = eval(instr.split()[1])
                 endaddr = eval(instr.split()[2])
+                self._dump_ram(startaddr, endaddr)
             except:
                 print("Illegal format")
-            self._dump_ram(startaddr, endaddr)
+
         elif instr.upper().startswith('L '):
             try:
                 startaddr = eval(instr.split()[1])
                 tapename = instr.split()[2]
+                self._load_program(startaddr, tapename)
             except:
                 print("Illegal format")
-            self._load_program(startaddr, tapename)
+        else:
+            print("Unknown command")
+
 
     def _three_arg_instr(self, instr):
         if instr.upper().startswith('W '):
             try:
+                startaddr = eval(instr.split()[1])
                 endaddr = eval(instr.split()[2])
                 tapename = instr.split()[3]
+                self._write_program(startaddr, endaddr, tapename)
             except:
                 print("Illegal format")
-            self._write_program(arg1, endaddr, tapename)
         else:
             print("Unknown command")
+
+    def set_debug(self, debug):
+        self._debug = debug
+        self._cpu.set_debug(self._debug)
+        self._os.set_debug(self._debug)
 
     def _load_program(self, startaddr, tapename, procname=None):
         '''Load a program into memory from a stored tape (a file) starting
@@ -185,17 +193,19 @@ class Monitor:
                     else:                   # instructions or label
                         # Detect entry point label
                         if line == "__main:":
-                            if self._debug: print("Main found at location", addr)
+                            if self._debug:
+                                print("Main found at location", addr)
                             pcb.set_entry_point(addr)
                             continue
                         self._ram[addr] = line
                     addr += 1
             print("Tape loaded from {} to {}".format(startaddr, addr - 1))
             pcb.set_memory_limits(startaddr, addr)
-            print(pcb)
+            if self._debug:
+                print(pcb)
         except FileNotFoundError:
             print("File not found")
-        if pcb:
+        if pcb is not None:
             self._os.add_to_ready_q(pcb)
 
     def _write_program(self, startaddr, endaddr, tapename):
