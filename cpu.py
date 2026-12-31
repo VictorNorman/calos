@@ -282,8 +282,10 @@ class CPU:
         '''addr is "*<someval>".  return the value from
         RAM at the addr, which might be decimal
         or hex.'''
-        addr = eval(addr[1:])
-        return self._mmu.get_val(addr)
+        addr = addr[1:]
+        if self.isregister(addr):
+            return self._mmu.get_val(self._registers[addr])
+        return self._mmu.get_val(eval(addr))
 
     def _get_srcval(self, src):
         if self.isregister(src):
