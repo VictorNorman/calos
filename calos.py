@@ -150,6 +150,9 @@ class CalOS:
         if self._debug:
             print("Calos.run() ready processes = {}".format(len(self._ready_q)))
 
+        # Threads can be started only once, so discard those from any earlier run.
+        self._threads = [None] * len(self._cpus)
+
         # Create a thread for each CPU.
         # For each cpu:
         #    dequeue the first process from the ready queue, and set up the CPU

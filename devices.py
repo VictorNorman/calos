@@ -13,7 +13,8 @@ class TimerController(threading.Thread):
     NOT_RUNNING = -1
 
     def __init__(self, cpu, dev_id, debug=False):
-        threading.Thread.__init__(self)
+        # Daemon thread: don't keep the program alive after the monitor exits.
+        threading.Thread.__init__(self, daemon=True)
         self._cpu = cpu
 
         # Bus address identifier: used to indicate to the CPU
