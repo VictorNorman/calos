@@ -1,6 +1,8 @@
 import time
 import threading   # for CPU
 
+import devices
+
 MAX_CHARS_PER_ADDR = 4
 
 # Time to delay between executing instructions, in seconds.
@@ -19,6 +21,14 @@ ILLEGAL_INSTRUCTION = 2
 
 
 class CPU:
+
+    # For each conditional jump: should it jump, given the register's value?
+    JUMP_CONDITIONS = {
+        'jez': lambda value: value == 0,
+        'jnz': lambda value: value != 0,
+        'jlz': lambda value: value < 0,
+        'jgz': lambda value: value > 0,
+    }
 
     def __init__(self, ram, os, num=0):
 
@@ -53,8 +63,8 @@ class CPU:
         # TODO: revisit the above decision?  CPU thread is not stopped anymore...
         # Also, not using the Keyboard and Screen devices...
         # And, it seems weird for the CPU to start up the other device controllers...
-        import devices
-        self._timer = devices.TimerController(self, TIMER_DEV_ID, self._debug)
+        self._timer = devices.TimerController(
+            self, TIMER_DEV_ID, DELAY_BETWEEN_INSTRUCTIONS, self._debug)
 
         # Create MMU.
         from ram import MMU
@@ -115,9 +125,9 @@ class CPU:
         return s in ('reg0', 'reg1', 'reg2', 'pc')
 
     def __str__(self):
-        res = '''CPU {}: pc {}, reg0 {}, reg1 {}, reg2 {}'''.format(
-            self._num, self._registers['pc'], self._registers['reg0'],
-            self._registers['reg1'], self._registers['reg2'])
+        res = (f"CPU {self._num}: pc {self._registers['pc']}, "
+               f"reg0 {self._registers['reg0']}, reg1 {self._registers['reg1']}, "
+               f"reg2 {self._registers['reg2']}")
         return res
 
     def reset_timer(self, quantum):
@@ -140,9 +150,9 @@ class CPU:
 
             if self._debug:
                 # print(self._registers)
-                print("CPU {}: executing code at [{}]: {}".
-                      format(self._num, self._mmu.get_translated_addr(self._registers['pc']),
-                             self._mmu.get_val(self._registers['pc'])))
+                print(f"CPU {self._num}: executing code at "
+                      f"[{self._mmu.get_translated_addr(self._registers['pc'])}]: "
+                      f"{self._mmu.get_val(self._registers['pc'])}")
 
             # Execute the next instruction.
             self.parse_instruction(self._mmu.get_val(self._registers['pc']))
@@ -155,7 +165,7 @@ class CPU:
             self.take_interrupt_mutex()
             try:
                 if self._intr_raised:
-                    if self._debug: print("CPU {}: got interrupt".format(self._num))
+                    if self._debug: print(f"CPU {self._num}: got interrupt")
 
                     for addr in sorted(self._intr_addrs):
                         # Call the interrupt handler.
@@ -176,7 +186,7 @@ class CPU:
         # Make sure it is an instruction.  The PC may have wandered into
         # data territory.
         if isinstance(instr, int):
-            print("ERROR: Not an instruction: {}".format(instr))
+            print(f"ERROR: Not an instruction: {instr}")
             self._generate_trap(ILLEGAL_INSTRUCTION)
             return
             
@@ -205,20 +215,14 @@ class CPU:
         elif instr == 'sub':
             self.handle_sub(src, dst)
             self._registers['pc'] += 1
-        elif instr == 'jez':
-            self.handle_jez(src, dst)
-        elif instr == 'jnz':
-            self.handle_jnz(src, dst)
-        elif instr == 'jgz':
-            self.handle_jgz(src, dst)
-        elif instr == 'jlz':
-            self.handle_jlz(src, dst)
+        elif instr in self.JUMP_CONDITIONS:
+            self._handle_conditional_jump(instr, src, dst)
         elif instr == 'jmp':
             self.handle_jmp(dst)
         elif instr == 'end':
             self._generate_trap(END_OF_PROGRAM)
         else:
-            print("ERROR: Not an instruction: {}".format(instr))
+            print(f"ERROR: Not an instruction: {instr}")
             self._generate_trap(ILLEGAL_INSTRUCTION)
 
 
@@ -230,51 +234,15 @@ class CPU:
         else:
             self._registers['pc'] = eval(dst)
         
-    def handle_jez(self, src, dst):
+    def _handle_conditional_jump(self, instr, src, dst):
+        '''Jump to dst if the value in register src meets instr's
+        condition.  Otherwise, go on to the next instruction.
+        '''
         if not self.isregister(src):
             print("Illegal instruction")
             return
-        if self._registers[src] == 0:
-            if self.isregister(dst):
-                self._registers['pc'] = self._registers[dst]
-            else:
-                self._registers['pc'] = eval(dst)
-        else:
-            self._registers['pc'] += 1
-            
-    def handle_jnz(self, src, dst):
-        if not self.isregister(src):
-            print("Illegal instruction")
-            return
-        if self._registers[src] != 0:
-            if self.isregister(dst):
-                self._registers['pc'] = self._registers[dst]
-            else:
-                self._registers['pc'] = eval(dst)
-        else:
-            self._registers['pc'] += 1
-            
-    def handle_jlz(self, src, dst):
-        if not self.isregister(src):
-            print("Illegal instruction")
-            return
-        if self._registers[src] < 0:
-            if self.isregister(dst):
-                self._registers['pc'] = self._registers[dst]
-            else:
-                self._registers['pc'] = eval(dst)
-        else:
-            self._registers['pc'] += 1
-
-    def handle_jgz(self, src, dst):
-        if not self.isregister(src):
-            print("Illegal instruction")
-            return
-        if self._registers[src] > 0:
-            if self.isregister(dst):
-                self._registers['pc'] = self._registers[dst]
-            else:
-                self._registers['pc'] = eval(dst)
+        if self.JUMP_CONDITIONS[instr](self._registers[src]):
+            self.handle_jmp(dst)
         else:
             self._registers['pc'] += 1
 

@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import calos
 from cpu import CPU, MAX_CHARS_PER_ADDR
 from ram import RAM
@@ -39,7 +41,7 @@ end  means end the program
 Sample program: multiply values in addresses 0 and 1, leaving
 result in location 2.
 
-20: mov 0 4	     # put 0 into the destination in case val1 or val2 are 0.
+20: mov 0 2	     # put 0 into the destination in case val1 or val2 are 0.
 21: mov *0 reg2      # move 1st value to reg2
 22: jez reg2 31      # we are done if val1 is 0
 23: mov *1 reg1      # move 2nd value to reg1
@@ -182,14 +184,14 @@ class Monitor:
         '''
         
         if procname is None:
-            # Lop off .* from the end.
-            procname = tapename[: tapename.find(".")]
+            # The file name without its directory or extension.
+            procname = Path(tapename).stem
         pcb = None
         try:
             with open(tapename, "r") as f:
                 pcb = calos.PCB(procname)
                 if self._debug:
-                    print("Created PCB for process {}".format(procname))
+                    print(f"Created PCB for process {procname}")
                 addr = startaddr
                 pcb.set_low_mem(addr)
                 for line in f:
@@ -219,7 +221,7 @@ class Monitor:
                     else:   # the line is regular code: store it in ram
                         self._ram[addr] = line
                         addr += 1
-            print("Tape loaded from {} to {}".format(startaddr, addr - 1))
+            print(f"Tape loaded from {startaddr} to {addr - 1}")
             if self._debug:
                 print(pcb)
         except FileNotFoundError:
@@ -269,7 +271,7 @@ class Monitor:
             while addr <= endaddr:
                 f.write(str(self._ram[addr]) + "\n")
                 addr += 1
-        print("Tape written from {} to {}".format(startaddr, addr - 1))
+        print(f"Tape written from {startaddr} to {addr - 1}")
 
     def _run_program(self, addr):
         # Set the program counter and start the CPU running.
@@ -284,7 +286,7 @@ class Monitor:
             print("Illegal address")
             return
         while True:
-            code = input("Enter code ('.' to end) [{}]> ".format(curr_addr))
+            code = input(f"Enter code ('.' to end) [{curr_addr}]> ")
             if code == '.':
                 return
             self._ram[curr_addr] = code
@@ -299,7 +301,7 @@ class Monitor:
             print("Illegal address")
             return
         while True:
-            data = input("Enter value (. to end) [{}]> ".format(curr_addr))
+            data = input(f"Enter value (. to end) [{curr_addr}]> ")
             if data == '.':
                 return
             if data[0] == "'":    # user entering string, max 4 characters.

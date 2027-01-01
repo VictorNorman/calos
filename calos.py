@@ -71,7 +71,7 @@ class CalOS:
             print("add_to_ready_q: queue is now:")
             for p in self._ready_q:
                 print("\t" + str(p))
-            print("Num ready processes = {}".format(len(self._ready_q)))
+            print(f"Num ready processes = {len(self._ready_q)}")
 
     def timer_isr(self, cpu):
         """Called when the timer expires. If there is no process in the
@@ -120,9 +120,8 @@ class CalOS:
         old_proc = self._current_proc[cpu.get_num()]
         if self._debug:
             print(
-                "Switching procs from {} to {}".format(
-                    old_proc.get_name(), self._ready_q[0].get_name()
-                )
+                f"Switching procs from {old_proc.get_name()} "
+                f"to {self._ready_q[0].get_name()}"
             )
 
         # squirrel away the registers in the pcb
@@ -141,7 +140,7 @@ class CalOS:
         i.e., run the operating system!"""
 
         if self._debug:
-            print("Calos.run() ready processes = {}".format(len(self._ready_q)))
+            print(f"Calos.run() ready processes = {len(self._ready_q)}")
 
         # Threads can be started only once, so discard those from any earlier run.
         self._threads = [None] * len(self._cpus)
@@ -184,9 +183,8 @@ class CalOS:
 
             if self._debug:
                 print(
-                    "Done running {}, num ready_processes now {}".format(
-                        self._current_proc[cpu.get_num()], len(self._ready_q)
-                    )
+                    f"Done running {self._current_proc[cpu.get_num()]}, "
+                    f"num ready_processes now {len(self._ready_q)}"
                 )
 
     def _assign_proc_to_cpu(self, cpu):
@@ -284,11 +282,7 @@ class PCB:
         return self._name
 
     def __str__(self):
-        return "PCB({}): {}, state {}, entrypoint {}, mem {}-{}".format(
-            self._pid,
-            self._name,
-            self._state,
-            self._entry_point,
-            self._mem_low,
-            self._mem_high,
+        return (
+            f"PCB({self._pid}): {self._name}, state {self._state}, "
+            f"entrypoint {self._entry_point}, mem {self._mem_low}-{self._mem_high}"
         )
