@@ -1,6 +1,8 @@
 import time
 import threading   # for CPU
 
+import devices
+
 MAX_CHARS_PER_ADDR = 4
 
 # Time to delay between executing instructions, in seconds.
@@ -47,8 +49,8 @@ class CPU(threading.Thread):
         # TODO: revisit the above decision?  CPU thread is not stopped anymore...
         # Also, not using the Keyboard and Screen devices...
         # And, it seems weird for the CPU to start up the other device controllers...
-        import devices
-        self._timer = devices.TimerController(self, TIMER_DEV_ID, self._debug)
+        self._timer = devices.TimerController(
+            self, TIMER_DEV_ID, DELAY_BETWEEN_INSTRUCTIONS, self._debug)
 
         self._os.set_timer_controller(self._timer)
 

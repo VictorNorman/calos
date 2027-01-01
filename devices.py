@@ -8,14 +8,14 @@ class TimerController(threading.Thread):
     CPU whenever the timer runs down to 0.  A countdown value of -1
     means the timer is not running.
     '''
-    import cpu
-    DELAY = cpu.DELAY_BETWEEN_INSTRUCTIONS
     NOT_RUNNING = -1
 
-    def __init__(self, cpu, dev_id, debug=False):
+    def __init__(self, cpu, dev_id, delay, debug=False):
         # Daemon thread: don't keep the program alive after the monitor exits.
         threading.Thread.__init__(self, daemon=True)
         self._cpu = cpu
+        # Seconds between ticks.
+        self._delay = delay
 
         # Bus address identifier: used to indicate to the CPU
         # what device has raised an interrupt.
@@ -64,5 +64,5 @@ class TimerController(threading.Thread):
                 self._cpu.set_interrupt(True)
                 self._cpu.release_interrupt_mutex()
 
-            time.sleep(self.DELAY)
+            time.sleep(self._delay)
 
