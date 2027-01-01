@@ -230,7 +230,7 @@ class Monitor:
             print("Illegal address")
             return
         while True:
-            code = input("Enter code ('.' to end) [{}]> ".format(curr_addr))
+            code = input(f"Enter code ('.' to end) [{curr_addr}]> ")
             if code == '.':
                 return
             self._ram[curr_addr] = code
@@ -245,7 +245,7 @@ class Monitor:
             print("Illegal address")
             return
         while True:
-            data = input("Enter value (. to end) [{}]> ".format(curr_addr))
+            data = input(f"Enter value (. to end) [{curr_addr}]> ")
             if data == '.':
                 return
             if data[0] == "'":    # user entering string, max 4 characters.

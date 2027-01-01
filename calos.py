@@ -140,6 +140,6 @@ class PCB:
         return self._name
 
     def __str__(self):
-        return "PCB({}): {}, state {}, entrypoint {}".format(self._pid, self._name, self._state,
-                                                             self._entry_point)
+        return (f"PCB({self._pid}): {self._name}, state {self._state}, "
+                f"entrypoint {self._entry_point}")
     

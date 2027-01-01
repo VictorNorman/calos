@@ -96,9 +96,9 @@ class CPU(threading.Thread):
         return s in ('reg0', 'reg1', 'reg2', 'pc')
 
     def __str__(self):
-        res = '''CPU {}: pc {}, reg0 {}, reg1 {}, reg2 {}'''.format(
-            self._num, self._registers['pc'], self._registers['reg0'],
-            self._registers['reg1'], self._registers['reg2'])
+        res = (f"CPU {self._num}: pc {self._registers['pc']}, "
+               f"reg0 {self._registers['reg0']}, reg1 {self._registers['reg1']}, "
+               f"reg2 {self._registers['reg2']}")
         return res
 
     def run(self):
