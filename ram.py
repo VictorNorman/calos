@@ -4,7 +4,7 @@ RAM_SIZE = 1024
 class RAM:
     def __init__(self, size=RAM_SIZE):
         self._minAddr = 0
-        self._maxAddr = RAM_SIZE - 1
+        self._maxAddr = size - 1
         self._memory = []   # a list of values.  Could be #s or instructions.
         for i in range(size):
             self._memory.append(0)
