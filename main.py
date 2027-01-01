@@ -41,7 +41,7 @@ end  means end the program
 Sample program: multiply values in addresses 0 and 1, leaving
 result in location 2.
 
-20: mov 0 4	     # put 0 into the destination in case val1 or val2 are 0.
+20: mov 0 2	     # put 0 into the destination in case val1 or val2 are 0.
 21: mov *0 reg2      # move 1st value to reg2
 22: jez reg2 31      # we are done if val1 is 0
 23: mov *1 reg1      # move 2nd value to reg1
@@ -89,7 +89,7 @@ class Monitor:
                 print("! : Toggle debugging on or off -- off at startup.")
                 continue
 
-            # Remove all commas, just in case, and upper-case the command
+            # Remove all commas, just in case.
             instr = instr.replace(",", "")
             
             # 0 argument cases
