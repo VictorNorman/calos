@@ -117,8 +117,8 @@ class CPU(threading.Thread):
         while True:
             if self._debug:
                 print(self._registers)
-                print("Executing code at [{}]: {}".format(self._registers['pc'],
-                                                          self._ram[self._registers['pc']]))
+                print(f"Executing code at [{self._registers['pc']}]: "
+                      f"{self._ram[self._registers['pc']]}")
 
             # Execute the next instruction.
             if not self.parse_instruction(self._ram[self._registers['pc']]):
@@ -152,7 +152,7 @@ class CPU(threading.Thread):
         # Make sure it is an instruction.  The PC may have wandered into
         # data territory.
         if isinstance(instr, int):
-            print("ERROR: Not an instruction: {}".format(instr))
+            print(f"ERROR: Not an instruction: {instr}")
             return False
             
         instr = instr.replace(",", "")

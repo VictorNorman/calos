@@ -179,7 +179,7 @@ class Monitor:
             with open(tapename, "r") as f:
                 pcb = calos.PCB(procname)
                 if self._debug:
-                    print("Created PCB for process {}".format(procname))
+                    print(f"Created PCB for process {procname}")
                 addr = startaddr
                 for line in f:
                     line = line.strip()
@@ -199,7 +199,7 @@ class Monitor:
                             continue
                         self._ram[addr] = line
                     addr += 1
-            print("Tape loaded from {} to {}".format(startaddr, addr - 1))
+            print(f"Tape loaded from {startaddr} to {addr - 1}")
             pcb.set_memory_limits(startaddr, addr)
             if self._debug:
                 print(pcb)
@@ -215,7 +215,7 @@ class Monitor:
             while addr <= endaddr:
                 f.write(str(self._ram[addr]) + "\n")
                 addr += 1
-        print("Tape written from {} to {}".format(startaddr, addr - 1))
+        print(f"Tape written from {startaddr} to {addr - 1}")
 
     def _run_program(self, addr):
         # Set the program counter and start the CPU running.

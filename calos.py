@@ -41,7 +41,7 @@ class CalOS:
             print("add_to_ready_q: queue is now:")
             for p in self._ready_q:
                 print("\t" + str(p))
-            print("Num ready processes = {}".format(len(self._ready_q)))
+            print(f"Num ready processes = {len(self._ready_q)}")
 
     def timer_isr(self):
         '''Called when the timer expires. If there is no process in the
