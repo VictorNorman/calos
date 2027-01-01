@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import calos
 from cpu import CPU, MAX_CHARS_PER_ADDR
 from ram import RAM
@@ -172,8 +174,8 @@ class Monitor:
         '''
         
         if procname is None:
-            # Lop off .* from the end.
-            procname = tapename[: tapename.find(".")]
+            # The file name without its directory or extension.
+            procname = Path(tapename).stem
         pcb = None
         try:
             with open(tapename, "r") as f:
