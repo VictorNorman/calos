@@ -46,27 +46,23 @@ class TimerController(threading.Thread):
 
         if self._debug: print("TimerController: running!")
         while True:
-            # Copy value to local variable
+            # Hold the lock for the whole read-modify-write, so that a
+            # call to set_countdown() cannot be overwritten.
             with self._mutex:
-                countdown = self._countdown
-                
-            if countdown > 0:
-                countdown -= 1
-            if countdown == 0:
-                # timer expired!
+                if self._countdown > 0:
+                    self._countdown -= 1
+                expired = self._countdown == 0
+                if expired:
+                    # Don't generate another interrupt until the timer
+                    # is reset.
+                    self._countdown = self.NOT_RUNNING
+
+            # Raise the interrupt only after releasing _mutex.
+            if expired:
                 self._cpu.take_interrupt_mutex()
                 self._cpu.add_interrupt_addr(self._dev_id)
                 self._cpu.set_interrupt(True)
                 self._cpu.release_interrupt_mutex()
-                # Don't generate another interrupt until the
-                # previous one is handled and the interrupt is
-                # reset.
-                countdown = self.NOT_RUNNING
-            else:    # countdown < 0: indicating do nothing.
-                pass
-
-            with self._mutex:
-                self._countdown = countdown
 
             time.sleep(self.DELAY)
 
