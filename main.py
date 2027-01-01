@@ -218,6 +218,10 @@ class Monitor:
         print(f"Tape written from {startaddr} to {addr - 1}")
 
     def _run_program(self, addr):
+        # A thread can be started only once, so x works only once.
+        if self._cpu.ident is not None:
+            print("ERROR: Command 'x' can be run only once. Restart the monitor to run it again.")
+            return
         # Set the program counter and start the CPU running.
         self._cpu.set_pc(addr)
         self._cpu.start()		# call run()
