@@ -14,6 +14,14 @@ TIMER_DEV_ID  = 0
 
 class CPU(threading.Thread):
 
+    # For each conditional jump: should it jump, given the register's value?
+    JUMP_CONDITIONS = {
+        'jez': lambda value: value == 0,
+        'jnz': lambda value: value != 0,
+        'jlz': lambda value: value < 0,
+        'jgz': lambda value: value > 0,
+    }
+
     def __init__(self, ram, os, num=0):
         threading.Thread.__init__(self)
 
@@ -179,14 +187,8 @@ class CPU(threading.Thread):
         elif instr == 'sub':
             self.handle_sub(src, dst)
             self._registers['pc'] += 1
-        elif instr == 'jez':
-            self.handle_jez(src, dst)
-        elif instr == 'jnz':
-            self.handle_jnz(src, dst)
-        elif instr == 'jgz':
-            self.handle_jgz(src, dst)
-        elif instr == 'jlz':
-            self.handle_jlz(src, dst)
+        elif instr in self.JUMP_CONDITIONS:
+            self._handle_conditional_jump(instr, src, dst)
         elif instr == 'jmp':
             self.handle_jmp(dst)
         elif instr == 'end':
@@ -202,51 +204,15 @@ class CPU(threading.Thread):
         else:
             self._registers['pc'] = eval(dst)
         
-    def handle_jez(self, src, dst):
+    def _handle_conditional_jump(self, instr, src, dst):
+        '''Jump to dst if the value in register src meets instr's
+        condition.  Otherwise, go on to the next instruction.
+        '''
         if not self.isregister(src):
             print("Illegal instruction")
             return
-        if self._registers[src] == 0:
-            if self.isregister(dst):
-                self._registers['pc'] = self._registers[dst]
-            else:
-                self._registers['pc'] = eval(dst)
-        else:
-            self._registers['pc'] += 1
-            
-    def handle_jnz(self, src, dst):
-        if not self.isregister(src):
-            print("Illegal instruction")
-            return
-        if self._registers[src] != 0:
-            if self.isregister(dst):
-                self._registers['pc'] = self._registers[dst]
-            else:
-                self._registers['pc'] = eval(dst)
-        else:
-            self._registers['pc'] += 1
-            
-    def handle_jlz(self, src, dst):
-        if not self.isregister(src):
-            print("Illegal instruction")
-            return
-        if self._registers[src] < 0:
-            if self.isregister(dst):
-                self._registers['pc'] = self._registers[dst]
-            else:
-                self._registers['pc'] = eval(dst)
-        else:
-            self._registers['pc'] += 1
-
-    def handle_jgz(self, src, dst):
-        if not self.isregister(src):
-            print("Illegal instruction")
-            return
-        if self._registers[src] > 0:
-            if self.isregister(dst):
-                self._registers['pc'] = self._registers[dst]
-            else:
-                self._registers['pc'] = eval(dst)
+        if self.JUMP_CONDITIONS[instr](self._registers[src]):
+            self.handle_jmp(dst)
         else:
             self._registers['pc'] += 1
 
