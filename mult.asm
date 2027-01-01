@@ -1,6 +1,6 @@
 # Multiply two numbers, found in locations 10 and 11, leaving the result in location 12.
 # Assumes this code is loaded at location 20.
-__main:
+__main: 20
 mov 0 12
 mov *10 reg2
 jez reg2 31
